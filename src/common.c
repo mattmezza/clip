@@ -165,14 +165,6 @@ void offer_add(Offer *offer, Format format)
     offer->size += format.bytes.len;
 }
 
-const Format *offer_find(const Offer *offer, const char *name)
-{
-    for (size_t i = 0; i < offer->count; i++)
-        if (!strcmp(offer->formats[i].name, name))
-            return &offer->formats[i];
-    return NULL;
-}
-
 enum TextKind text_kind(const Format *f)
 {
     if (f->unit != 8)
@@ -182,29 +174,40 @@ enum TextKind text_kind(const Format *f)
         return LATIN1_TEXT;
     if (!strcmp(type, "COMPOUND_TEXT"))
         return OTHER_TEXT;
+    if (!strcasecmp(type, "text/plain;charset=iso-8859-1"))
+        return LATIN1_TEXT;
     if (!strcmp(type, "UTF8_STRING") || !strcasecmp(type, CLIP_TEXT) ||
-        !strcasecmp(type, "text/plain;charset=UTF-8") ||
-        !strcasecmp(type, "text/plain;charset=iso-8859-1")) {
-        return !strcasecmp(type, "text/plain;charset=iso-8859-1") ?
-               LATIN1_TEXT : UTF8_TEXT;
-    }
-    if (!strcasecmp(type, "text/plain") || !strcmp(type, "TEXT"))
+        !strcasecmp(type, "text/plain; charset=utf-8") ||
+        !strcasecmp(type, "text/plain") || !strcmp(type, "TEXT"))
         return UTF8_TEXT;
     return NOT_TEXT;
 }
 
-const Format *offer_preferred(const Offer *offer)
+unsigned format_priority(const char *name)
 {
     static const char *const targets[] = {
-        CLIP_TEXT, "UTF8_STRING", "text/plain", "TEXT", "STRING", "COMPOUND_TEXT",
-        "text/uri-list"
+        CLIP_TEXT, "UTF8_STRING", "text/plain; charset=utf-8", "text/plain",
+        "TEXT", "STRING", "COMPOUND_TEXT", "text/uri-list"
     };
-    for (size_t i = 0; i < sizeof targets / sizeof *targets; i++) {
-        const Format *f = offer_find(offer, targets[i]);
-        if (f)
-            return f;
+    for (unsigned i = 0; i < sizeof targets / sizeof *targets; i++)
+        if (!strcasecmp(name, targets[i]))
+            return i;
+    return (unsigned)(sizeof targets / sizeof *targets);
+}
+
+const Format *offer_preferred(const Offer *offer)
+{
+    const Format *preferred = NULL;
+    unsigned rank = UINT32_MAX;
+    for (size_t i = 0; i < offer->count; i++) {
+        const Format *f = &offer->formats[i];
+        unsigned priority = format_priority(f->name);
+        if (priority < rank) {
+            rank = priority;
+            preferred = f;
+        }
     }
-    return offer->count ? &offer->formats[0] : NULL;
+    return preferred;
 }
 
 char *offer_preview(const Offer *offer)

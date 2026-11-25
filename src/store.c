@@ -45,7 +45,8 @@ static bool create_schema(Store *store)
     int version = stmt && sqlite3_step(stmt) == SQLITE_ROW ? sqlite3_column_int(stmt, 0) : -1;
     sqlite3_finalize(stmt);
     if (version == 1)
-        return true;
+        return sql(store,
+            "CREATE INDEX IF NOT EXISTS formats_summary ON formats(clip_id, position, name, size)");
     if (version != 0)
         return false;
     return sql(store,
@@ -60,6 +61,7 @@ static bool create_schema(Store *store)
         " size INTEGER NOT NULL, payload BLOB NOT NULL,"
         " PRIMARY KEY (clip_id, position), UNIQUE (clip_id, name)"
         ") WITHOUT ROWID;"
+        "CREATE INDEX IF NOT EXISTS formats_summary ON formats(clip_id, position, name, size);"
         "PRAGMA user_version=1;");
 }
 
@@ -184,7 +186,8 @@ bool store_list(Store *store, bool menu, Buffer *out)
     sqlite3_stmt *stmt = prepare(store,
         "SELECT id, created_at, source, preview, size FROM clips ORDER BY id DESC");
     sqlite3_stmt *formats = menu ? NULL : prepare(store,
-        "SELECT name, size FROM formats WHERE clip_id=?1 ORDER BY position");
+        "SELECT name, size FROM formats INDEXED BY formats_summary"
+        " WHERE clip_id=?1 ORDER BY position");
     bool ok = false;
     if (!stmt || (!menu && (!formats || !buf_puts(out, "["))))
         goto done;
@@ -220,6 +223,7 @@ done:
 static bool plain_alias(const char *name)
 {
     return !strcasecmp(name, CLIP_TEXT) || !strcasecmp(name, "text/plain") ||
+           !strcasecmp(name, "text/plain; charset=utf-8") ||
            !strcmp(name, "UTF8_STRING");
 }
 
@@ -231,7 +235,8 @@ static int load_rows(Store *store, uint64_t id, const char *name, bool alias, Of
         query = alias ?
             "SELECT name, wire_type, unit, payload FROM formats"
             " WHERE clip_id=?1 AND unit=8 AND lower(coalesce(wire_type,name))"
-            " IN ('text/plain;charset=utf-8','text/plain','utf8_string') LIMIT 1" :
+            " IN ('text/plain;charset=utf-8','text/plain; charset=utf-8','text/plain','utf8_string')"
+            " ORDER BY position LIMIT 1" :
             "SELECT name, wire_type, unit, payload FROM formats WHERE clip_id=?1 AND name=?2";
     }
     sqlite3_stmt *stmt = prepare(store, query);

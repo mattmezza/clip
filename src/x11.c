@@ -6,7 +6,6 @@
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 
 typedef struct {
     Atom atom;
@@ -214,32 +213,6 @@ static bool add_target(Backend *b, Capture *c, Atom atom)
     return !denied;
 }
 
-static unsigned priority(const char *name)
-{
-    static const char *const order[] = {
-        CLIP_TEXT, "UTF8_STRING", "text/plain", "TEXT", "STRING", "COMPOUND_TEXT", "text/uri-list"
-    };
-    for (size_t i = 0; i < sizeof order / sizeof *order; i++)
-        if (!strcasecmp(name, order[i]))
-            return (unsigned)i;
-    return (unsigned)(sizeof order / sizeof *order);
-}
-
-static void prefer_text(Capture *c)
-{
-    /* Promote the few recognized text types while preserving offer order otherwise. */
-    size_t pos = 0;
-    for (unsigned rank = 0; rank < 7; rank++) {
-        for (size_t i = pos; i < c->count; i++) {
-            if (priority(c->targets[i].name) != rank)
-                continue;
-            Target target = c->targets[i];
-            memmove(c->targets + pos + 1, c->targets + pos, (i - pos) * sizeof target);
-            c->targets[pos++] = target;
-        }
-    }
-}
-
 static void advance_capture(Backend *b, Capture *c)
 {
     if (c->index < c->count && !(c == &b->live && c->offer.count))
@@ -269,8 +242,19 @@ static void finish_targets(Backend *b, Capture *c, bool available)
             if (!add_target(b, c, unpack(c->bytes.data + i * 4, 32)))
                 goto excluded;
     }
-    if (c == &b->live)
-        prefer_text(c);
+    if (c == &b->live && c->count > 1) {
+        /* Stable insertion sort keeps the owner's order among equivalent targets. */
+        for (size_t i = 1; i < c->count; i++) {
+            Target next = c->targets[i];
+            unsigned priority = format_priority(next.name);
+            size_t pos = i;
+            while (pos && format_priority(c->targets[pos - 1].name) > priority) {
+                c->targets[pos] = c->targets[pos - 1];
+                pos--;
+            }
+            c->targets[pos] = next;
+        }
+    }
     advance_capture(b, c);
     return;
 

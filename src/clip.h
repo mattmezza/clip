@@ -51,7 +51,7 @@ bool buf_puts(Buffer *b, const char *s);
 bool buf_json(Buffer *b, const char *s);
 void offer_free(Offer *offer);
 void offer_add(Offer *offer, Format format);
-const Format *offer_find(const Offer *offer, const char *name);
+unsigned format_priority(const char *name);
 const Format *offer_preferred(const Offer *offer);
 enum TextKind text_kind(const Format *f);
 char *offer_preview(const Offer *offer);
