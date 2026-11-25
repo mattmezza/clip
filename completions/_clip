@@ -1,0 +1,48 @@
+#compdef clip
+
+_clip() {
+    local -a commands ids types
+    commands=(
+        'daemon:run the clipboard history service'
+        'push:save stdin to history'
+        'copy:save and publish stdin'
+        'list:list recent clips'
+        'get:write one saved format'
+        'restore:publish an entry'
+    )
+    types=('text/plain;charset=utf-8' text/plain UTF8_STRING text/html text/uri-list image/png application/octet-stream)
+
+    if (( CURRENT == 2 )); then
+        _describe 'command' commands
+        compadd -- --help --version
+        return
+    fi
+
+    case $words[2] in
+        list)
+            (( CURRENT == 3 )) && compadd -- --json --menu
+            ;;
+        push|copy)
+            if (( CURRENT == 3 )); then
+                compadd -- --type
+            elif (( CURRENT == 4 )) && [[ $words[3] == --type ]]; then
+                compadd -- "${types[@]}"
+            fi
+            ;;
+        get|restore)
+            if (( CURRENT == 3 )); then
+                local line
+                while IFS=$'\t' read -r line _; do
+                    [[ $line == <-> ]] && ids+=("$line")
+                done < <(clip list --menu 2>/dev/null)
+                compadd -- "${ids[@]}"
+                [[ $words[2] == restore ]] && compadd -- --from-menu
+            elif [[ $words[2] == get ]] && (( CURRENT == 4 )); then
+                compadd -- --type
+            elif [[ $words[2] == get && $words[4] == --type ]] && (( CURRENT == 5 )); then
+                compadd -- "${types[@]}"
+            fi
+            ;;
+    esac
+}
+_clip "$@"

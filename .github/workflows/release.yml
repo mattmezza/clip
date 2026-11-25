@@ -1,0 +1,67 @@
+name: Release clip
+run-name: Release clip ${{ github.event.release.tag_name }}
+
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: x86_64, runner: ubuntu-24.04}
+          - {arch: aarch64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build a static Linux executable
+        run: |
+          mkdir -p dist
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/dist:/out" \
+            alpine:3.23 sh /src/tools/build-release.sh "$TAG" /out
+      - name: Test the release executable on Xvfb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxfixes-dev libsqlite3-dev xauth xclip xvfb
+          make build/x11-fixture
+          xvfb-run -a python3 tests/integration.py "dist/clip-linux-$ARCH" build/x11-fixture
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: clip-linux-${{ matrix.arch }}
+          if-no-files-found: error
+          path: dist/clip-linux-${{ matrix.arch }}*
+          retention-days: 1
+
+  attach:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: clip-linux-*
+          path: dist
+          merge-multiple: true
+      - name: Attach the checked assets
+        run: |
+          cd dist
+          for arch in x86_64 aarch64; do
+            sha256sum -c "clip-linux-$arch.sha256"
+          done
+          gh release upload "$TAG" --clobber clip-linux-*

@@ -1,0 +1,75 @@
+.TH CLIP 1
+.SH NAME
+clip \- scriptable X11 clipboard history
+.SH SYNOPSIS
+.B clip
+.br
+.B clip daemon
+.br
+.B clip push
+.RI [ "--type " MIME ]
+.br
+.B clip copy
+.RI [ "--type " MIME ]
+.br
+.B clip list
+.RB [ --json | --menu ]
+.br
+.B clip get
+.I ID
+.B --type
+.I MIME
+.br
+.B clip restore
+.IR ID | --from-menu
+.SH DESCRIPTION
+.B clip daemon
+runs in the foreground on the X11 display from
+.BR DISPLAY .
+It watches CLIPBOARD, with optional PRIMARY capture, and stores each copy as
+an entry in a private SQLite database. Each entry contains the available
+representations and their original bytes.
+.PP
+With no arguments,
+.B clip
+copies piped or redirected standard input.
+With a terminal, closed standard input, or
+.BR /dev/null ,
+it outputs the current CLIPBOARD bytes, preferring plain text.
+.SH COMMANDS
+.TP
+.B push
+Read standard input, store a clip, and print its stable numeric ID.
+.TP
+.B copy
+Read standard input, store a clip, and publish it as CLIPBOARD.
+Both copy and push default to
+.BR text/plain;charset=utf-8 .
+.TP
+.B list
+Write newest-first JSON metadata.
+.B --menu
+writes one tab-separated ID and single-line preview per clip.
+.TP
+.B get
+Write the selected format's bytes to standard output.
+Common UTF-8 plain-text aliases resolve to the same saved bytes.
+.TP
+.B restore
+Publish all saved formats for an ID.
+.B --from-menu
+reads a row produced by
+.B list --menu
+or a bare ID. Empty input is successful cancellation.
+.SH EXAMPLES
+.nf
+printf '%s' ciao | clip
+clip
+clip list --menu | dmenu | clip restore --from-menu
+clip get 42 --type image/png > image.png
+.fi
+.SH EXIT STATUS
+Zero on success or menu cancellation. A nonzero status reports an error on
+standard error.
+.SH SEE ALSO
+.BR clip.ini (5)

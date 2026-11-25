@@ -1,0 +1,53 @@
+.TH CLIP.INI 5
+.SH NAME
+clip.ini \- configuration for clip
+.SH DESCRIPTION
+.B clip
+reads
+.I $XDG_CONFIG_HOME/clip/config.ini
+or
+.I ~/.config/clip/config.ini
+when the variable is unset. Restart the daemon after editing settings.
+Lines starting with a number sign or semicolon are comments.
+.SH SECTIONS
+.SS [history]
+.TP
+.B max_entries
+Number of entries to keep. Default 500.
+.TP
+.B max_bytes
+Total payload bytes to keep. Default 134217728.
+.SS [capture]
+.TP
+.B clipboard
+Watch CLIPBOARD. Default true.
+.TP
+.B primary
+Watch PRIMARY. Default false.
+.TP
+.B max_entry_bytes
+Maximum bytes in one entry. Default 67108864. The history byte limit also applies.
+.TP
+.B timeout_ms
+Deadline for reading an X11 clipboard offer in milliseconds. Default 5000.
+.TP
+.B exclude_formats
+Comma-separated shell globs for captured format names to omit.
+.TP
+.B exclude_offers
+Comma-separated shell globs for target names that exclude the entire offer.
+.SS [paths]
+.TP
+.B database
+Absolute database path.
+Defaults to
+.IR $XDG_STATE_HOME/clip/history.sqlite3 .
+The default state directory is
+.IR ~/.local/state .
+.TP
+.B socket
+Absolute Unix socket path.
+Defaults to
+.IR $XDG_RUNTIME_DIR/clip/clip.sock .
+.SH SEE ALSO
+.BR clip (1)
