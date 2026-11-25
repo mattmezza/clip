@@ -175,7 +175,7 @@ static bool reserved_target(const char *name)
         "WINDOW", "COLORMAP", "ATOM_PAIR", "NULL", "LENGTH", "LIST_LENGTH",
         "CHARACTER_POSITION", "LINE_NUMBER", "SPAN", "OWNER_OS", "CLIENT_WINDOW",
         "PROCESS", "HOST_NAME", "USER", "CLASS", "NAME", "_NET_MAX_SELECTION_SIZE",
-        "XdndDirectSave0", "application/x-qt-image"
+        "XdndDirectSave0"
     };
     for (size_t i = 0; i < sizeof reserved / sizeof *reserved; i++)
         if (!strcmp(name, reserved[i]))
