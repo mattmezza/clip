@@ -218,7 +218,7 @@ char *offer_preview(const Offer *offer)
     if (kind == NOT_TEXT || kind == OTHER_TEXT)
         return xstrdup(f->name);
 
-    unsigned char result[101 * 4 + 1];
+    unsigned char result[100 * 5 + 4];
     size_t len = 0, cursor = 0;
     bool pending_space = false;
     for (unsigned chars = 0; cursor < f->bytes.len && chars < 100;) {
@@ -262,7 +262,7 @@ bool matches(const char *patterns, const char *name)
         return false;
     const char *start = patterns;
     while (*start) {
-        size_t len = strcspn(start, ";");
+        size_t len = strcspn(start, ",");
         const char *next = start + len;
         while (len && (*start == ' ' || *start == '\t')) {
             start++;
