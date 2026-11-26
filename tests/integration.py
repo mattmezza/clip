@@ -202,6 +202,26 @@ def workflow(root):
         session.owner({"image/png": image})
         image_id = session.entry("image/png")["id"]
         assert session.run("get", image_id, "--type", "image/png") == image
+
+        image_file = root / "large.png"
+        image_file.write_bytes(image)
+        xclip = sp.Popen(
+            ["xclip", "-quiet", "-selection", "clipboard", "-target", "image/png", "-in",
+             str(image_file)],
+            stderr=session.log,
+        )
+        session.processes.append(xclip)
+
+        def xclip_entry():
+            assert xclip.poll() is None, (root / "daemon.log").read_text()
+            entry = session.listing()[0]
+            return entry if entry["id"] > image_id else None
+
+        xclip_id = eventually(xclip_entry)["id"]
+        assert session.run("get", xclip_id, "--type", "image/png") == image
+        assert session.get_x("image/png") == image
+        assert session.run() == image
+
         session.run("restore", image_id)
         assert session.get_x("image/png") == image
 

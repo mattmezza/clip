@@ -295,8 +295,10 @@ static void receive_property(Backend *b, Capture *c, bool initial)
         return;
     }
     if (initial && p.type == b->incr) {
-        c->incremental = p.unit == 32 && p.items == 1 && !p.remaining &&
-                         ((unsigned long *)p.data)[0] <= remaining;
+        /* xclip omits the size hint. Incoming chunks still share the byte budget. */
+        c->incremental = p.unit == 32 && !p.remaining &&
+                         (p.items == 0 ||
+                          (p.items == 1 && ((const unsigned long *)p.data)[0] <= remaining));
         if (!c->incremental) {
             c->done = true;
             c->error = "clipboard transfer exceeds its limit or is invalid";
