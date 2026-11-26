@@ -20,6 +20,7 @@ void backend_close(Backend *);
 int backend_fd(const Backend *);
 void backend_dispatch(Backend *);
 int backend_timeout(const Backend *);
+void backend_cancel_captures(Backend *);
 bool backend_publish(Backend *, Offer *); /* Takes ownership on success. */
 bool backend_read(Backend *, ReadCallback, void *);
 void backend_cancel_read(Backend *, void *);

@@ -9,6 +9,8 @@ _clip() {
         'list:list recent clips'
         'get:write one saved format'
         'restore:publish an entry'
+        'clear:delete all saved clips'
+        'delete:delete a saved clip'
     )
     types=('text/plain;charset=utf-8' text/plain UTF8_STRING text/html text/uri-list image/png application/octet-stream)
 
@@ -22,6 +24,9 @@ _clip() {
         list)
             (( CURRENT == 3 )) && compadd -- --json --menu
             ;;
+        clear)
+            (( CURRENT == 3 )) && compadd -- -y --yes
+            ;;
         push|copy)
             if (( CURRENT == 3 )); then
                 compadd -- --type
@@ -29,7 +34,7 @@ _clip() {
                 compadd -- "${types[@]}"
             fi
             ;;
-        get|restore)
+        get|restore|delete)
             if (( CURRENT == 3 )); then
                 local line
                 while IFS=$'\t' read -r line _; do
@@ -39,6 +44,8 @@ _clip() {
                 [[ $words[2] == restore ]] && compadd -- --from-menu
             elif [[ $words[2] == get ]] && (( CURRENT == 4 )); then
                 compadd -- --type
+            elif [[ $words[2] == delete ]] && (( CURRENT == 4 )); then
+                compadd -- -y --yes
             elif [[ $words[2] == get && $words[4] == --type ]] && (( CURRENT == 5 )); then
                 compadd -- "${types[@]}"
             fi

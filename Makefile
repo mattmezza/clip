@@ -34,6 +34,7 @@ install: $(BUILD)/clip
 	install -d "$(DESTDIR)$(BINDIR)" "$(DESTDIR)$(MANDIR)/man1" "$(DESTDIR)$(MANDIR)/man5" \
 		"$(DESTDIR)$(ZSHDIR)"
 	install -m 755 $(BUILD)/clip "$(DESTDIR)$(BINDIR)/clip"
+	install -m 755 tools/clip-launch "$(DESTDIR)$(BINDIR)/clip-launch"
 	install -m 644 man/clip.1 "$(DESTDIR)$(MANDIR)/man1/"
 	install -m 644 man/clip.ini.5 "$(DESTDIR)$(MANDIR)/man5/"
 	install -m 644 completions/_clip "$(DESTDIR)$(ZSHDIR)/"

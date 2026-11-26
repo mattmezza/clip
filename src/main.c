@@ -6,6 +6,7 @@
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/time.h>
@@ -20,6 +21,8 @@ static void usage(FILE *file)
           "       clip list [--json|--menu]\n"
           "       clip get ID --type MIME\n"
           "       clip restore ID|--from-menu\n"
+          "       clip clear [-y|--yes]\n"
+          "       clip delete ID [-y|--yes]\n"
           "       clip --help|--version\n", file);
 }
 
@@ -144,6 +147,33 @@ static bool stdin_is_input(void)
     return !S_ISCHR(st.st_mode) || stat("/dev/null", &null) < 0 || st.st_rdev != null.st_rdev;
 }
 
+static int confirm_delete(uint64_t id)
+{
+    if (!isatty(STDIN_FILENO)) {
+        fprintf(stderr, "clip: %s requires -y or --yes without a terminal\n",
+                id ? "delete" : "clear");
+        return -1;
+    }
+    if (id)
+        fprintf(stderr, "Delete saved clip %" PRIu64 "? [y/N] ", id);
+    else
+        fputs("Delete all saved clips? [y/N] ", stderr);
+    fflush(stderr);
+    char answer[16];
+    if (!fgets(answer, sizeof answer, stdin)) {
+        if (ferror(stdin)) {
+            perror("clip: read confirmation");
+            return -1;
+        }
+        return 0;
+    }
+    char *newline = strchr(answer, '\n');
+    if (!newline)
+        return 0;
+    *newline = 0;
+    return !strcasecmp(answer, "y") || !strcasecmp(answer, "yes");
+}
+
 static bool stream_response(int fd, int output, uint64_t size)
 {
     unsigned char chunk[65536];
@@ -259,6 +289,10 @@ int main(int argc, char **argv)
         } else {
             parse_id(argv[2], &h.id);
         }
+    } else if (!strcmp(argv[1], "clear")) {
+        h.code = CLEAR;
+    } else if (!strcmp(argv[1], "delete") && argc >= 3 && parse_id(argv[2], &h.id)) {
+        h.code = DELETE;
     }
     if (name) {
         size_t len = strlen(name);
@@ -271,6 +305,18 @@ int main(int argc, char **argv)
     if (!daemon && !valid_request(h)) {
         usage(stderr);
         return 1;
+    }
+    if (h.code == CLEAR || h.code == DELETE) {
+        int positional = h.code == CLEAR ? 2 : 3;
+        if (argc == positional) {
+            int confirmed = confirm_delete(h.id);
+            if (confirmed <= 0)
+                return confirmed < 0;
+        } else if (argc != positional + 1 ||
+                   (strcmp(argv[positional], "-y") && strcmp(argv[positional], "--yes"))) {
+            usage(stderr);
+            return 1;
+        }
     }
     Config config;
     int result = 1;

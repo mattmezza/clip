@@ -655,6 +655,12 @@ void backend_dispatch(Backend *b)
     XFlush(b->display);
 }
 
+void backend_cancel_captures(Backend *b)
+{
+    capture_reset(b, &b->captures[0]);
+    capture_reset(b, &b->captures[1]);
+}
+
 int backend_timeout(const Backend *b)
 {
     const Capture *captures[] = {&b->captures[0], &b->captures[1], &b->live};
@@ -747,8 +753,7 @@ void backend_close(Backend *b)
     while (b->outgoing)
         remove_outgoing(b, &b->outgoing, true);
     release_publication(b->publication);
-    capture_reset(b, &b->captures[0]);
-    capture_reset(b, &b->captures[1]);
+    backend_cancel_captures(b);
     capture_reset(b, &b->live);
     XCloseDisplay(b->display);
     free(b);

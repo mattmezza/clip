@@ -48,6 +48,9 @@ install -m 644 "$work/man/clip.ini.5" "$prefix/share/man/man5/"
 install -m 644 "$work/completions/_clip" "$prefix/share/zsh/site-functions/"
 install -m 644 "$work/config.ini" "$work/LICENSE" "$prefix/share/clip/"
 cp -R "$work/LICENSES" "$prefix/share/clip/"
+if [ -f "$work/tools/clip-launch" ]; then
+    install -m 755 "$work/tools/clip-launch" "$prefix/bin/clip-launch"
+fi
 # Rename within the destination directory so a running daemon can keep its old executable.
 next=$(mktemp "$prefix/bin/.clip.XXXXXX")
 trap 'rm -rf "$work"; rm -f "$next"' EXIT

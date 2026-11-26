@@ -111,11 +111,17 @@ static void owner(Display *d, Window window, int argc, char **argv)
         fail("cannot own selection");
     puts("ready");
     fflush(stdout);
+    Window held = None;
     for (;;) {
         XEvent e;
         XNextEvent(d, &e);
         if (e.type == SelectionClear)
             break;
+        if (e.type == DestroyNotify && e.xdestroywindow.window == held) {
+            puts("cancelled");
+            fflush(stdout);
+            held = None;
+        }
         if (e.type != SelectionRequest)
             continue;
         XSelectionRequestEvent r = e.xselectionrequest;
@@ -135,6 +141,9 @@ static void owner(Display *d, Window window, int argc, char **argv)
             continue;
         }
         if (!strcmp(argv[1], "hold") && item == &items[count - 1]) {
+            held = r.requestor;
+            XSelectInput(d, held, StructureNotifyMask);
+            XSync(d, False);
             puts("reading");
             fflush(stdout);
             continue;

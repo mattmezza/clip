@@ -6,7 +6,7 @@
 
 #define HEADER_SIZE 24
 
-enum Operation { PUSH = 1, COPY, LIST, MENU, GET, RESTORE, READ };
+enum Operation { PUSH = 1, COPY, LIST, MENU, GET, RESTORE, READ, CLEAR, DELETE };
 enum Status { OK = 0, INVALID, NOT_FOUND, FAILED, UNAVAILABLE };
 enum Body { NO_BODY = 0, JSON, BINARY, MENU_LINES, ERROR_TEXT };
 

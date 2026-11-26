@@ -12,9 +12,9 @@ make
 sudo make clean install
 ```
 
-Use `make PREFIX="$HOME/.local" clean install` to install in your home directory. Both methods install the executable, `clip(1)`, `clip.ini(5)`, and the zsh completion. If needed, add the prefix's `share/zsh/site-functions` to `fpath` before running `compinit`.
+Use `make PREFIX="$HOME/.local" clean install` to install in your home directory. Both methods install the executable, the `clip-launch` workflow, `clip(1)`, `clip.ini(5)`, and the zsh completion. If needed, add the prefix's `share/zsh/site-functions` to `fpath` before running `compinit`.
 
-The release installer downloads a static Linux executable, verifies the published SHA-256 checksums, and installs the same man pages and completion. Run it again to upgrade, or pass a tag such as `v0.1.0` to pin a version.
+The release installer downloads a static Linux executable, verifies the published SHA-256 checksums, and installs the workflow, man pages, and completion. Run it again to upgrade, or pass a tag such as `v0.2.0` to pin a version.
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/mattmezza/clip/main/install.sh
@@ -43,11 +43,15 @@ clip copy --type image/png < image.png    # Save and own CLIPBOARD
 clip list --json                         # Inspect history metadata
 clip get "$id" --type text/plain         # Write the saved bytes
 clip restore "$id"                       # Publish every saved format
+clip delete "$id"                        # Delete one saved clip
+clip clear                               # Delete the entire saved history
 ```
 
 With no arguments, a pipe or file on stdin implies `copy`. A terminal, closed stdin, or `/dev/null` implies a live clipboard read, including when stdout is piped. Live reads prefer plain text, then a URI list, then the first usable format offered. To force a read in a shell with redirected stdin, use `clip </dev/null`. The default input format is `text/plain;charset=utf-8`. The `get` command tries the exact saved name first and recognizes equivalent UTF-8 plain-text targets.
 
 Both `get` and the live read write bytes without adding a newline. `push` prints the new ID. `copy` and `restore` are silent on success. Diagnostics go to stderr and errors return a nonzero status.
+
+`delete` and `clear` ask for confirmation in a terminal. Press Enter to cancel, or enter `y` to confirm. Pass `-y` or `--yes` to skip the prompt, including when scripting. These commands act on saved history while the daemon is running. You can still paste the current clipboard, and future copies will still be recorded.
 
 ### Pick a clip
 
@@ -57,13 +61,15 @@ clip list --menu | dmenu -p Clipboard | clip restore --from-menu
 
 Menu rows contain a stable ID, a tab, and a single-line preview. An empty selection cancels successfully. After choosing a clip, paste normally in the receiving app.
 
-For [Launch](https://github.com/mattmezza/launch), add this to `${XDG_CONFIG_HOME:-$HOME/.config}/launch/config.ini`.
+For [Launch](https://github.com/mattmezza/launch), add or update this section in `${XDG_CONFIG_HOME:-$HOME/.config}/launch/config.ini`.
 
 ```ini
 [workflow Clip]
-keywords=clipboard history copy paste restore
-command=sh -c 'clip list --menu | launch pick --require-match -p Clipboard | clip restore --from-menu'
+keywords=clipboard history copy paste restore clear delete
+command=clip-launch
 ```
+
+Select a saved clip to restore it, or choose **Delete one saved clip…** or **Clear clipboard history…**. Both deletion actions open a confirmation picker with **Cancel** as the first choice.
 
 Bind the workflow in `sxhkdrc`, then reload sxhkd.
 
@@ -119,8 +125,12 @@ A request has exactly the specified number of UTF-8 format name bytes (maximum 1
 | Get | 5 | ID and format name | ID and binary payload |
 | Restore | 6 | ID | Restored ID |
 | Read | 7 | All zero | Current CLIPBOARD bytes |
+| Clear | 8 | All zero | Empty response |
+| Delete | 9 | ID | Deleted ID |
 
 Set unused fields to zero. A nonzero ID is an integer in the range 1 to 2⁶³−1. Zero-length payloads are supported. Body kinds are 0 (absent), 1 (UTF-8 JSON), 2 (binary), 3 (UTF-8 menu lines), and 4 (UTF-8 error diagnostic). Status values are 0 (success), 1 (invalid request), 2 (missing entry or format), 3 (operation failed), and 4 (clipboard unavailable). For wide X11 properties, get returns packed little-endian 16- or 32-bit elements. The backend stores their wire type and width for restoration.
+
+Clear and Delete take effect immediately. API clients handle confirmation before sending a request. A Clear request succeeds on empty history. Delete returns status 2 for an unknown ID.
 
 A List response is a newest-first array of objects with numeric `id`, `created_at` (Unix milliseconds) and `size` (total payload bytes), strings `source` and `preview`, and a `formats` array of `{"type": "format name", "size": 42}` objects. The source is `clipboard`, `primary`, `push`, or `copy`.
 

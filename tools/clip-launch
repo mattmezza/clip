@@ -1,0 +1,45 @@
+#!/bin/sh
+set -eu
+
+pick() {
+    launch pick --require-match -p "$1"
+}
+
+confirm() {
+    answer=$(printf '%s\n' Cancel "$2" | pick "$1") || return
+    [ "$answer" = "$2" ]
+}
+
+clear_action='Clear clipboard history…'
+delete_action='Delete one saved clip…'
+rows=$(clip list --menu)
+choice=$(
+    {
+        if [ -n "$rows" ]; then
+            printf '%s\n' "$rows" "$delete_action"
+        fi
+        printf '%s\n' "$clear_action"
+    } | pick Clipboard
+)
+
+case "$choice" in
+    "")
+        ;;
+    "$clear_action")
+        if confirm 'Clear clipboard history?' 'Delete all saved clips'; then
+            exec clip clear --yes
+        fi
+        ;;
+    "$delete_action")
+        row=$(printf '%s\n' "$rows" | pick 'Delete which clip?')
+        [ -n "$row" ] || exit 0
+        tab=$(printf '\t')
+        id=${row%%"$tab"*}
+        if confirm "Delete saved clip $id?" 'Delete this saved clip'; then
+            exec clip delete "$id" --yes
+        fi
+        ;;
+    *)
+        printf '%s\n' "$choice" | clip restore --from-menu
+        ;;
+esac

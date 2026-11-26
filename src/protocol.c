@@ -59,10 +59,12 @@ bool valid_request(Header h)
     case GET:
         return h.name_len && h.id && !h.size;
     case RESTORE:
+    case DELETE:
         return !h.name_len && h.id && !h.size;
     case LIST:
     case MENU:
     case READ:
+    case CLEAR:
         return !h.name_len && !h.id && !h.size;
     }
     return false;

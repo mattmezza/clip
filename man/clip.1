@@ -22,6 +22,13 @@ clip \- scriptable X11 clipboard history
 .br
 .B clip restore
 .IR ID | --from-menu
+.br
+.B clip clear
+.RB [ -y | --yes ]
+.br
+.B clip delete
+.I ID
+.RB [ -y | --yes ]
 .SH DESCRIPTION
 .B clip daemon
 runs in the foreground on the X11 display from
@@ -61,15 +68,32 @@ Publish all saved formats for an ID.
 reads a row produced by
 .B list --menu
 or a bare ID. Empty input is successful cancellation.
+.TP
+.B clear
+Delete all saved clips and their formats. Also discard automatic captures
+already in progress. The current clipboard remains available for pasting.
+.TP
+.B delete
+Delete the saved clip with the given ID and all of its formats. A missing ID
+is an error.
+.PP
+Both deletion commands prompt for confirmation in a terminal. Use
+.B -y
+or
+.B --yes
+to skip confirmation. One of these flags is required when standard input
+isn't a terminal.
 .SH EXAMPLES
 .nf
 printf '%s' ciao | clip
 clip
 clip list --menu | dmenu | clip restore --from-menu
 clip get 42 --type image/png > image.png
+clip delete 42
+clip clear --yes
 .fi
 .SH EXIT STATUS
-Zero on success or menu cancellation. A nonzero status reports an error on
+Zero on success or cancellation. A nonzero status reports an error on
 standard error.
 .SH SEE ALSO
 .BR clip.ini (5)

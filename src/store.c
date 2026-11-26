@@ -159,6 +159,22 @@ bool store_save(Store *store, const Offer *offer, const char *source, uint64_t *
     return true;
 }
 
+bool store_clear(Store *store)
+{
+    return sql(store, "DELETE FROM clips");
+}
+
+int store_delete(Store *store, uint64_t id)
+{
+    sqlite3_stmt *stmt = prepare(store, "DELETE FROM clips WHERE id = ?1");
+    if (!stmt)
+        return -1;
+    sqlite3_bind_int64(stmt, 1, (sqlite3_int64)id);
+    bool ok = sqlite3_step(stmt) == SQLITE_DONE;
+    sqlite3_finalize(stmt);
+    return ok ? sqlite3_changes(store->db) : -1;
+}
+
 static const char *column_text(sqlite3_stmt *stmt, int col)
 {
     return (const char *)sqlite3_column_text(stmt, col);

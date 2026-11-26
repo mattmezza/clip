@@ -3,6 +3,7 @@
 import json
 import os
 import pathlib
+import pty
 import random
 import select
 import socket
@@ -108,6 +109,20 @@ class Session:
 
     def listing(self):
         return json.loads(self.run("list", "--json"))
+
+    def confirm(self, *args, answer, prompt):
+        master, slave = pty.openpty()
+        try:
+            os.write(master, answer)
+            result = sp.run(
+                [CLIP, *map(str, args)], stdin=slave, capture_output=True, env=self.env,
+                timeout=8,
+            )
+            assert result.returncode == 0, result.stderr
+            assert result.stdout == b"" and result.stderr.startswith(prompt), result
+        finally:
+            os.close(slave)
+            os.close(master)
 
     def entry(self, format):
         def check():
@@ -316,10 +331,64 @@ exclude_offers=application/x-private*
         session.close()
 
 
+def deletion(root):
+    root.mkdir()
+    session = Session(root)
+    try:
+        session.start()
+        keep = int(session.run("push", data=b"Keep this"))
+        session.owner({"UTF8_STRING": b"live", "text/html": b"<b>live</b>"})
+        remove = session.entry("text/html")["id"]
+        session.run("restore", remove)
+
+        assert b"--yes" in session.run("clear", data=b"y\n", ok=False)
+        assert b"--yes" in session.run("delete", remove, data=b"y\n", ok=False)
+        session.confirm("clear", answer=b"\n", prompt=b"Delete all saved clips?")
+        session.confirm("delete", remove, answer=b"n\n", prompt=b"Delete saved clip")
+        assert [row["id"] for row in session.listing()] == [remove, keep]
+
+        session.confirm("delete", remove, answer=b"yes\n", prompt=b"Delete saved clip")
+        assert [row["id"] for row in session.listing()] == [keep]
+        assert session.run("get", keep, "--type", TEXT) == b"Keep this"
+        assert b"not found" in session.run("delete", remove, "-y", ok=False)
+        session.run("restore", remove, ok=False)
+        assert session.get_x("text/html") == b"<b>live</b>"
+        with sqlite3.connect(session.db) as db:
+            assert db.execute("SELECT DISTINCT clip_id FROM formats").fetchall() == [(keep,)]
+
+        session.run("copy", data=b"current clipboard")
+        last_id = session.listing()[0]["id"]
+        session.confirm("clear", answer=b"y\n", prompt=b"Delete all saved clips?")
+        assert session.listing() == []
+        assert session.run("list", "--menu") == b""
+        assert session.get_x("UTF8_STRING") == b"current clipboard"
+        session.run("restore", keep, ok=False)
+        with sqlite3.connect(session.db) as db:
+            assert db.execute("SELECT count(*) FROM formats").fetchone() == (0,)
+
+        held = session.owner({"text/html": b"not yet captured"}, mode="hold")
+        session.await_owner(held, b"reading\n")
+        session.run("clear", "-y")
+        session.await_owner(held, b"cancelled\n")
+        session.run("clear", "--yes")
+        session.owner({"UTF8_STRING": b"new copy"})
+        new = session.entry("UTF8_STRING")["id"]
+        assert new > last_id
+        session.run("delete", new, "--yes")
+        session.stop()
+        session.start()
+        assert session.listing() == []
+    finally:
+        session.close()
+
+
 with tempfile.TemporaryDirectory(prefix="clip-test-") as temp:
     workflow(pathlib.Path(temp) / "workflow")
     print("CLI, capture/restore, MULTIPLE, INCR PNG, binary pipe, privacy, restart: passed")
-# Separate Xvfb runs aren't necessary because both sessions release their selections.
+# Separate Xvfb runs aren't necessary because sessions release their selections.
 with tempfile.TemporaryDirectory(prefix="clip-test-") as temp:
     limits(pathlib.Path(temp) / "limits")
     print("Entry and byte eviction, PRIMARY, exclusions, private v1 socket: passed")
+with tempfile.TemporaryDirectory(prefix="clip-test-") as temp:
+    deletion(pathlib.Path(temp) / "deletion")
+    print("Delete, clear, confirmation, live clipboard, pending capture: passed")

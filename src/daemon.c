@@ -152,6 +152,24 @@ static void handle_request(Daemon *d, Client *c)
         if (!backend_read(d->backend, live_reply, c))
             error_reply(c, UNAVAILABLE, "clipboard read already in progress");
         break;
+    case CLEAR:
+        if (store_clear(&d->store)) {
+            backend_cancel_captures(d->backend);
+            reply(c, OK, NO_BODY, 0, (Buffer){0});
+        } else {
+            error_reply(c, FAILED, "could not clear history");
+        }
+        break;
+    case DELETE: {
+        int result = store_delete(&d->store, c->request.id);
+        if (result < 0)
+            error_reply(c, FAILED, "could not delete clip");
+        else if (result == 0)
+            error_reply(c, NOT_FOUND, "clip not found");
+        else
+            reply(c, OK, NO_BODY, c->request.id, (Buffer){0});
+        break;
+    }
     }
 }
 

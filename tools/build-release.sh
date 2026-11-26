@@ -40,5 +40,5 @@ if grep -Eq '[[:space:]]INTERP[[:space:]]' "$work/headers" || grep -Fq '(NEEDED)
 fi
 test "$("$output/$asset" --version)" = "clip ${tag#v}"
 tar -czf "$output/$asset-support.tar.gz" -C "$src" \
-    man/clip.1 man/clip.ini.5 completions/_clip config.ini LICENSE LICENSES
+    man/clip.1 man/clip.ini.5 completions/_clip tools/clip-launch config.ini LICENSE LICENSES
 (cd "$output" && sha256sum "$asset" "$asset-support.tar.gz" > "$asset.sha256")
